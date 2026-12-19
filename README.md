@@ -1,55 +1,55 @@
-# RAG-Powered Knowledge Base Assistant
+# RAG Knowledge Base Assistant
 
-**Author: CS** | [GitHub](https://github.com/ApepC)
+[![CI](https://github.com/ApepC/rag-knowledge-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/ApepC/rag-knowledge-assistant/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C)
+![ChromaDB](https://img.shields.io/badge/ChromaDB-vector_store-orange)
+![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o--mini-412991?logo=openai)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-009688?logo=fastapi&logoColor=white)
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![LangChain](https://img.shields.io/badge/LangChain-0.1+-1C3C3C?style=for-the-badge)
-![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector_Store-orange?style=for-the-badge)
-![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o--mini-412991?style=for-the-badge&logo=openai)
-![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-009688?style=for-the-badge&logo=fastapi)
+Ask questions about your own documents in plain English. This is a retrieval-augmented
+generation (RAG) pipeline: it finds the passages most relevant to a question and has
+GPT-4o-mini answer from those passages only.
 
-A production-ready **Retrieval-Augmented Generation (RAG)** pipeline that enables natural language Q&A over any custom document collection. Built as part of the DataCamp AI Engineering curriculum.
+A portfolio project by [ApepC](https://github.com/ApepC), built while working through
+DataCamp's AI Engineer track.
 
 ---
 
-## Architecture
+## How it works
 
 ```
 Documents (PDF / TXT)
         │
         ▼
  ┌─────────────────┐
- │  Text Chunking  │  RecursiveCharacterTextSplitter
- │  chunk=512      │  overlap=64
+ │  Text chunking  │  RecursiveCharacterTextSplitter
+ │  512 / 64       │  chunk size / overlap
  └────────┬────────┘
-          │
           ▼
  ┌─────────────────┐
  │   Embeddings    │  sentence-transformers/all-MiniLM-L6-v2
- │  (local, free)  │  No API cost for embedding
+ │  (local, free)  │  runs on CPU, no API cost
  └────────┬────────┘
-          │
           ▼
  ┌─────────────────┐
- │    ChromaDB     │  Persistent local vector store
- │  Vector Store   │  cosine similarity search
+ │    ChromaDB     │  persistent local vector store
  └────────┬────────┘
-          │  top-k=4 relevant chunks retrieved
+          │  top 4 most similar chunks
           ▼
  ┌─────────────────┐
- │  GPT-4o-mini   │  LangChain RetrievalQA chain
- │  + RAG Prompt  │  Grounded answer generation
+ │  GPT-4o-mini    │  prompt | LLM chain that answers only
+ │  + RAG prompt   │  from the retrieved context
  └────────┬────────┘
-          │
           ▼
  ┌─────────────────┐
- │   FastAPI REST  │  POST /ask  GET /stats  GET /health
+ │  FastAPI REST   │  POST /ask   GET /stats   GET /health
  └─────────────────┘
 ```
 
 ---
 
-## Quick Start
+## Quick start
 
 ```bash
 # 1. Clone
@@ -59,42 +59,40 @@ cd rag-knowledge-assistant
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Set API key
+# 3. Put your OpenAI API key in .env
 cp .env.example .env
-# Edit .env and add your OPENAI_API_KEY
 
-# 4. Ingest your documents
+# 4. Ingest documents (the first run downloads the small embedding model)
 python src/rag_assistant.py ingest --path ./docs/
 
 # 5. Ask a question
 python src/rag_assistant.py query --question "What is the refund policy?"
 
-# 6. Start REST API
+# 6. Start the REST API on http://127.0.0.1:8000 (interactive docs at /docs)
 python src/rag_assistant.py serve
-# API docs: http://localhost:8000/docs
 ```
 
 ---
 
-## API Endpoints
+## API
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/ask` | Ask a question, get grounded answer + sources |
+| `POST` | `/ask` | Ask a question; returns an answer and its source files |
 | `GET` | `/health` | Health check |
-| `GET` | `/stats` | Vector count, model info |
+| `GET` | `/stats` | Vector count and model names |
 
-**Example request:**
 ```bash
-curl -X POST http://localhost:8000/ask \
+curl -X POST http://127.0.0.1:8000/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "What is the return policy?"}'
+  -d '{"question": "What is the refund policy?"}'
 ```
 
-**Example response:**
+The response has this shape:
+
 ```json
 {
-  "question": "What is the return policy?",
+  "question": "What is the refund policy?",
   "answer": "Customers may request a full refund within 30 days of purchase...",
   "sources": ["docs/sample.txt"],
   "model": "gpt-4o-mini",
@@ -104,31 +102,54 @@ curl -X POST http://localhost:8000/ask \
 
 ---
 
-## Key Concepts Demonstrated
+## Concepts it demonstrates
 
-- **RAG Architecture** — retrieval-augmented generation to ground LLM output in real documents
-- **Semantic Chunking** — recursive text splitting with overlap for context preservation
-- **Local Embeddings** — `sentence-transformers` for cost-free embedding generation
-- **Vector Similarity Search** — ChromaDB cosine similarity for top-k retrieval
-- **Prompt Engineering** — custom system prompt to minimize hallucination
-- **LangChain Orchestration** — RetrievalQA chain wiring retriever → LLM → response
-- **FastAPI Deployment** — production-ready REST API with Pydantic validation
+- **Retrieval-augmented generation:** grounds the model's answer in your documents.
+- **Recursive chunking with overlap:** splits text on paragraph, line and sentence breaks
+  so chunks keep their context.
+- **Local embeddings:** `sentence-transformers` creates embeddings on your machine for free.
+- **Vector search:** ChromaDB returns the chunks most similar to the question.
+- **Prompt design:** the prompt tells the model to say when the documents don't contain
+  the answer instead of guessing.
+- **LangChain composition:** the answer step is a `prompt | llm | parser` chain.
+- **REST API:** FastAPI with Pydantic request validation.
 
 ---
 
-## Project Structure
+## Tests
+
+CI runs a lint check and tests on every push. The tests use fake embeddings and a fake chat
+model, so they need no API key or model download; ChromaDB runs for real in a temp folder.
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+---
+
+## Project structure
 
 ```
 rag-knowledge-assistant/
 ├── src/
-│   └── rag_assistant.py   # Main pipeline: ingest, query, serve
+│   └── rag_assistant.py   # ingest, query, serve
+├── tests/
+│   ├── conftest.py
+│   └── test_rag_assistant.py
 ├── docs/
-│   └── sample.txt         # Sample knowledge base document
+│   └── sample.txt         # sample knowledge base document
+├── .github/workflows/
+│   └── ci.yml             # lint + tests
 ├── requirements.txt
+├── requirements-dev.txt
+├── pytest.ini
 ├── .env.example
-└── README.md
+└── LICENSE
 ```
 
 ---
 
-*Built by CS —*
+## License
+
+[MIT](LICENSE)

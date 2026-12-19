@@ -14,9 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+      - name: Install CPU-only PyTorch (much smaller than the default build)
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
       - name: Lint
-        run: |
-          pip install flake8
-          flake8 src/ --max-line-length=100 --ignore=E501,W503
+        run: flake8 src/ tests/ --max-line-length=100
+      - name: Run tests (no API key or model download needed)
+        run: pytest -q
